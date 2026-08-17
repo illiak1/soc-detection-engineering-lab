@@ -1,0 +1,153 @@
+<!-- Local rules for Wazuh SOC Enterprise Lab -->
+<!-- Copyright (C) 2015, Wazuh Inc. -->
+
+<group name="local,syslog,sshd,sysmon,">
+
+  <!-- 1. DEFAULT OPENSSH RULE (DEVELOPER EXAMPLE) -->
+  <rule id="100001" level="5">
+    <if_sid>5716</if_sid>
+    <srcip>1.1.1.1</srcip>
+    <description>sshd: authentication failed from IP 1.1.1.1.</description>
+    <group>authentication_failed,pci_dss_10.2.4,pci_dss_10.2.5,</group>
+  </rule>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY: RECONNAISSANCE & DISCOVERY                                  -->
+  <!-- ===================================================================== -->
+
+  <!-- 2. DETECT: WHOAMI EXECUTION -->
+  <rule id="100002" level="5">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)whoami\.exe</field>
+    <description>Wazuh Lab: Reconnaissance command execution detected (whoami.exe)</description>
+    <group>discovery,</group>
+  </rule>
+
+  <!-- 3. DETECT: DOMAIN/LOCAL USERS ENUMERATION -->
+  <rule id="100003" level="5">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)net\.exe|net1\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)user</field>
+    <description>Wazuh Lab: User account enumeration detected via net.exe</description>
+    <group>discovery,</group>
+  </rule>
+
+  <!-- 4. DETECT: NETWORK INFRASTRUCTURE DISCOVERY -->
+  <rule id="100004" level="5">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)ipconfig\.exe|route\.exe|netstat\.exe</field>
+    <description>Wazuh Lab: Network configuration discovery utility executed</description>
+    <group>discovery,</group>
+  </rule>
+
+  <!-- 5. DETECT: DOMAIN CONTROLLER DISCOVERY -->
+  <rule id="100005" level="6">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)nltest\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)dclist</field>
+    <description>Wazuh Lab: Active Directory Domain Controller discovery (nltest.exe)</description>
+    <group>discovery,</group>
+  </rule>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY: CREDENTIAL ACCESS                                           -->
+  <!-- ===================================================================== -->
+
+  <!-- 6. DETECT: LSASS MEMORY DUMPING -->
+  <rule id="100006" level="12">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)rundll32\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)comsvcs\.dll</field>
+    <description>Wazuh Lab: CRITICAL - LSASS process memory dump attempt via comsvcs.dll!</description>
+    <group>credential_access,</group>
+  </rule>
+
+  <!-- 7. DETECT: SAM REGISTRY HIVE EXPORT -->
+  <rule id="100007" level="10">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)reg\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)save</field>
+    <description>Wazuh Lab: Registry hive backup/export detected (Possible SAM/NTLM theft)</description>
+    <group>credential_access,</group>
+  </rule>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY: DEFENSE EVASION                                             -->
+  <!-- ===================================================================== -->
+
+  <!-- 8. DETECT: POWERSHELL BYPASS EXECUTION POLICY -->
+  <rule id="100008" level="7">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)powershell\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)bypass</field>
+    <description>Wazuh Lab: PowerShell execution policy bypass detected</description>
+    <group>defense_evasion,execution,</group>
+  </rule>
+
+  <!-- 9. DETECT: WINDOWS EVENT LOG CLEARING -->
+  <rule id="100009" level="11">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)wevtutil\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)cl</field>
+    <description>Wazuh Lab: WARNING - Security or System Event Logs clearing attempt!</description>
+    <group>defense_evasion,</group>
+  </rule>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY: PERSISTENCE & PRIVILEGE ESCALATION                          -->
+  <!-- ===================================================================== -->
+
+  <!-- 10. DETECT: NEW WINDOWS SERVICE CREATION -->
+  <rule id="100010" level="8">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)sc\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)create</field>
+    <description>Wazuh Lab: New Windows Service creation detected via sc.exe (Persistence)</description>
+    <group>persistence,privilege_escalation,</group>
+  </rule>
+
+  <!-- 11. DETECT: USER ADDED TO LOCAL ADMINISTRATORS GROUP -->
+  <rule id="100011" level="9">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)net\.exe|net1\.exe</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)administrators</field>
+    <description>Wazuh Lab: High Risk - User account added to local Administrators group!</description>
+    <group>persistence,privilege_escalation,</group>
+  </rule>
+
+  <!-- 12. DETECT: SCHEDULED TASK CREATION FOR PERSISTENCE -->
+  <rule id="100012" level="7">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)schtasks\.exe</field>
+    <description>Wazuh Lab: New Scheduled Task created via schtasks.exe</description>
+    <group>persistence,</group>
+  </rule>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY: OPENSSH TEXT LOG MONITORING                                -->
+  <!-- ===================================================================== -->
+
+  <!-- 13. DETECT: MANUAL OPENSSH SUCCESSFUL LOGIN -->
+  <rule id="100013" level="3">
+    <match type="pcre2">(?i)Accepted password for</match>
+    <description>Wazuh Lab: OpenSSH successful user authentication</description>
+    <group>authentication_success,sshd,</group>
+  </rule>
+
+  <!-- 14. DETECT: MANUAL OPENSSH FAILED LOGIN -->
+  <rule id="100014" level="5">
+    <match type="pcre2">(?i)Failed password for</match>
+    <description>Wazuh Lab: OpenSSH failed authentication attempt</description>
+    <group>authentication_failed,sshd,</group>
+  </rule>
+
+  <!-- 15. DETECT: REVERSE SHELL OR MALICIOUS NETWORK CONNECTION -->
+  <rule id="100015" level="8">
+    <if_group>sysmon</if_group>
+    <field name="win.system.eventID">3</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)cmd\.exe|powershell\.exe</field>
+    <description>Wazuh Lab: Network connection spawned directly from CMD/PowerShell (Possible Reverse Shell)</description>
+    <group>execution,command_and_control,</group>
+  </rule>
+
+</group>
